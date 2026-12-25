@@ -97,7 +97,7 @@ cd my-nuxt-app
 
 ```bash
 rsync -a --exclude .git --exclude .idea --exclude .DS_Store --exclude /README.md --exclude /SETUP.md \
-  ~/WorkSpace/nuxt/nuxt-starter-ssg/ ./
+  ~/WorkSpace/boilerplates/nuxt/nuxt-starter-ssg/ ./
 ```
 
 Команда добавит новые файлы и заменит три файла, созданных Nuxt: `nuxt.config.ts`, `app/app.vue` и `.gitignore`. Если в проекте уже есть свой код, папку `app/` не копируйте, а настройки из `nuxt.config.ts` перенесите вручную.
