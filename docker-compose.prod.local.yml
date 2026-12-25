@@ -1,25 +1,7 @@
+# Production на своей машине: добавляет к docker-compose.prod.yml открытый порт.
+# Запускается вместе с ним: make up-prod
+
 services:
-  # Nginx, отдающий сгенерированную статику Nuxt SSG (локальная проверка production)
   nuxt-nginx-ssg:
-    build:
-      context: .
-      dockerfile: docker/nginx.Dockerfile
-      target: production
-    image: nuxt-nginx-ssg:latest
-    pull_policy: never
-    container_name: nuxt-nginx-ssg
-    restart: unless-stopped
     ports:
       - "${NGINX_PORT:-8060}:80"
-    networks:
-      - nuxt-ssg-network
-    healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://localhost/ > /dev/null 2>&1 || exit 1" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-networks:
-  nuxt-ssg-network:
-    driver: bridge

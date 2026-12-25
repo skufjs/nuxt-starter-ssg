@@ -1,5 +1,5 @@
 # ==============================================================================
-# Многоэтапный образ Nginx — Alpine (Nuxt 3, режим SSG, production)
+# Многоэтапный образ Nginx — Alpine (Nuxt 4, режим SSG, production)
 # ==============================================================================
 # Назначение:
 # - Production: генерирует статику через Nuxt (npm run generate) и отдаёт
@@ -18,7 +18,7 @@
 # ==============================================================================
 # Генерация статики через Nuxt (nuxt generate)
 # ==============================================================================
-FROM node:24-alpine AS frontend-build
+FROM node:24.24.0-alpine AS frontend-build
 
 WORKDIR /app
 
@@ -28,13 +28,16 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # Копируем проект и генерируем статику в /app/.output/public
 COPY . ./
+# Публичные настройки сайта: при сборке Nuxt вписывает их в готовые страницы
+ARG NUXT_PUBLIC_APP_TITLE
+ARG NUXT_PUBLIC_API_BASE
 RUN npm run generate
 
 
 # ==============================================================================
 # Базовый образ Nginx
 # ==============================================================================
-FROM nginx:1.29-alpine AS nginx-base
+FROM nginx:1.31.11-alpine AS nginx-base
 
 WORKDIR /usr/share/nginx/html
 

@@ -1,6 +1,6 @@
 # Инструкция по работе с Nuxt Boilerplate — SSG
 
-Этот boilerplate предназначен для быстрого развёртывания Nuxt 3 в режиме **SSG (Static Site Generation)** в Docker с архитектурой **Nuxt dev-server (Node.js 24) для разработки + Nginx 1.29 для production**.
+Этот boilerplate предназначен для быстрого развёртывания Nuxt 4 в режиме **SSG (Static Site Generation)** в Docker с архитектурой **Nuxt dev-server (Node.js 24) для разработки + Nginx 1.31 для production**.
 
 ---
 
@@ -31,10 +31,8 @@
 
 ### ❌ Когда SSG не подходит
 - User-specific контент (личный кабинет, корзина) — берите SSR (`nuxt-starter-ssr`).
-- Очень частые изменения данных — берите SSR или Hybrid (`isr`/`swr`).
+- Очень частые изменения данных — берите SSR или Hybrid (`swr`).
 - Тысячи страниц с долгой сборкой — оцените Hybrid (`nuxt-starter-hybrid`).
-
-> **Нужен динамический рендер на сервере?** Берите `nuxt-starter-ssr` (Node-контейнер) или `nuxt-starter-hybrid`. **Нужно приложение «за логином» без SEO?** Берите `nuxt-starter-spa`.
 
 ---
 
@@ -57,10 +55,12 @@
 │   ├── nginx.Dockerfile          # Multi-stage: frontend-build (generate) → nginx-base → production
 │   └── nginx/
 │       └── conf.d/
-│           └── nuxt.conf         # Конфиг для SSG-статики (try_files c .html-фолбэком, gzip, кеш /_nuxt/)
+│           └── nuxt.conf         # Конфиг для SSG-статики (готовые страницы, 404.html, gzip, кеш /_nuxt/)
 ├── docker-compose.yml            # Базовая конфигурация и разработка (Nuxt HMR)
 ├── docker-compose.prod.yml       # Прод-конфигурация (деплой, без проброса портов)
-├── docker-compose.prod.local.yml # Prod: локальный запуск (сборка из Dockerfile)
+├── docker-compose.prod.local.yml # Добавка к prod: открытый порт на своей машине
+├── nuxt.config.ts                # Режим и настройки Nuxt
+├── app/                          # Страницы
 ├── .dockerignore                 # Исключения из контекста сборки
 ├── .env.docker                   # Шаблон Docker-переменных для .env
 ├── .env.production.example       # Пример production-переменных
@@ -81,52 +81,43 @@
 ### Шаг 1. Создание Nuxt-проекта
 
 ```bash
-npx nuxi@latest init my-nuxt-app
+npm create nuxt@latest my-nuxt-app -- --template minimal --packageManager npm --no-gitInit --no-modules
 cd my-nuxt-app
 ```
 
-> Если Node.js на хост ставить не хочется, проект можно сгенерировать через временный контейнер:
+> Если Node.js на хосте нет, создайте проект через временный контейнер, из пустой папки `my-nuxt-app`:
 > ```bash
-> docker run --rm -it -v "$(pwd)":/app -w /app node:24-alpine \
->   npx nuxi@latest init .
+> docker run --rm -it -v "$(pwd)":/app -w /app node:24.24.0-alpine \
+>   npm create nuxt@latest . -- --template minimal --packageManager npm --no-gitInit --no-modules --force
 > ```
 
 ### Шаг 2. Копирование файлов boilerplate
 
-Скопируйте в корень Nuxt-проекта:
-- Папку `docker/` (со всеми подпапками)
-- Файлы `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.prod.local.yml`
-- Файлы `Makefile`, `.dockerignore`, `.env.docker`, `.env.production.example`
+Выполните в папке проекта:
 
-### Шаг 3. Настройка .env
+```bash
+rsync -a --exclude .git --exclude .idea --exclude .DS_Store --exclude /README.md --exclude /SETUP.md \
+  ~/WorkSpace/nuxt/nuxt-starter-ssg/ ./
+```
+
+Команда добавит новые файлы и заменит три файла, созданных Nuxt: `nuxt.config.ts`, `app/app.vue` и `.gitignore`. Если в проекте уже есть свой код, папку `app/` не копируйте, а настройки из `nuxt.config.ts` перенесите вручную.
+
+### Шаг 3. Режим SSG
+
+Он уже включён в `nuxt.config.ts`. Подробная настройка — в [README.md](README.md), раздел «Подробная настройка SSG».
+
+Там же включён опрос файлов (`usePolling`): без него Docker на Mac и Windows не всегда замечает правки.
+
+### Шаг 4. Настройка .env
 
 ```bash
 cp .env.docker .env
 ```
 
-В `.env` при необходимости поменяйте порты и переменные:
-
 ```dotenv
 NUXT_PORT=3000
-NGINX_PORT=8060
 NUXT_PUBLIC_APP_TITLE="Nuxt Starter SSG"
 # NUXT_PUBLIC_API_BASE=http://localhost:8000/api
-```
-
-### Шаг 4. (Рекомендуется) Настройка Vite-watcher для HMR в Docker
-
-Чтобы Hot Module Replacement стабильно работал из контейнера (особенно на Windows/macOS), добавьте в `nuxt.config.ts`:
-
-```typescript
-export default defineNuxtConfig({
-  vite: {
-    server: {
-      watch: {
-        usePolling: true,
-      },
-    },
-  },
-})
 ```
 
 ### Шаг 5. Запуск
@@ -135,13 +126,9 @@ export default defineNuxtConfig({
 make setup
 ```
 
-Эта команда автоматически:
-1. Создаст `.env` из `.env.docker` (если его ещё нет)
-2. Соберёт Docker-образ
-3. Запустит контейнер Node + Nuxt
-4. Установит зависимости и поднимет dev-сервер
+Эта команда соберёт образ, запустит контейнер, установит зависимости и дождётся, пока сайт ответит.
 
-**Готово!** Проект доступен:
+**Готово!**
 - **Nuxt dev-server (HMR):** http://localhost:3000
 
 ---
@@ -173,7 +160,7 @@ make up-prod
 - Multi-stage сборка: `npm run generate` → копирование `.output/public/` в образ Nginx
 - Иммутабельный образ — код внутрь не монтируется
 - Nginx отдаёт статику с gzip и кешированием хешированных ассетов `/_nuxt/`
-- Prerendered HTML отдаётся напрямую, для непрегенеренных маршрутов — SPA-фолбэк `/200.html`
+- Готовые страницы отдаются напрямую, на остальные адреса — код 404 и `404.html`
 
 ---
 
@@ -237,7 +224,12 @@ make up-prod
 make logs-prod
 ```
 
-Для реального деплоя используется `docker-compose.prod.yml` (без проброса портов — порт публикует внешний reverse proxy / ingress).
+Для сервера используется только `docker-compose.prod.yml`: порты наружу он не открывает.
+
+**Dokploy:**
+1. Создайте сервис типа **Compose** и укажите файл `docker-compose.prod.yml`.
+2. Перенесите значения из `.env.production` в **Environment**. `NGINX_PORT` не нужен.
+3. В **Domains** выберите сервис `nuxt-nginx-ssg` и порт `80`. HTTPS берёт на себя Traefik.
 
 Что важно проверить перед деплоем:
 - Корректные значения `NUXT_PUBLIC_*` (они «запекаются» в статику при генерации!)
@@ -282,25 +274,14 @@ make logs-prod
 
 ## Переменные окружения Nuxt
 
-В режиме SSG публичные переменные (`NUXT_PUBLIC_*`) **«запекаются» в статику во время генерации** (`npm run generate`), а не читаются в рантайме.
+`NUXT_PUBLIC_*` вписываются в файлы сайта **при сборке**. После правки `.env.production` выполните `make up-prod`: одного перезапуска мало. Новую переменную добавьте в четыре места:
 
-Последствия:
-- Для разных окружений (staging/production) нужны **разные сборки** образа.
-- Менять `NUXT_PUBLIC_*` без перегенерации бесполезно — значения уже в статике.
-- В коде переменные доступны через `useRuntimeConfig().public`.
+1. `runtimeConfig.public` в `nuxt.config.ts`;
+2. `.env.docker` и `.env.production.example` (и в свои `.env`, `.env.production`);
+3. `args` в `docker-compose.prod.yml`;
+4. `ARG` в `docker/nginx.Dockerfile`.
 
-Объявите соответствие в `nuxt.config.ts`:
-
-```typescript
-export default defineNuxtConfig({
-  runtimeConfig: {
-    public: {
-      appTitle: '',   // ← NUXT_PUBLIC_APP_TITLE
-      apiBase: '',    // ← NUXT_PUBLIC_API_BASE
-    },
-  },
-})
-```
+Секретов в этом режиме быть не может: всё, что есть в файлах сайта, видно любому.
 
 ---
 
@@ -328,8 +309,8 @@ export default defineNuxtConfig({
 
 ### Production-сборка не отдаётся / 404 при перезагрузке
 - Убедитесь, что `npm run generate` отрабатывает без ошибок (`make npm-generate`)
-- Проверьте, что нужные маршруты попадают в пре-рендер (`nitro.prerender`)
-- Для непрегенеренных маршрутов работает SPA-фолбэк `/200.html` — проверьте `nuxt.conf`
+- Страница с параметром отвечает 404 — на неё нет ссылок: добавьте адрес в `prerender.routes`
+- Страница без данных — API не ответило при сборке: проверяйте `error` после `useFetch` (README.md)
 
 ### Новый пакет не виден в контейнере
 - Устанавливайте пакеты через контейнер: `make npm-add PACKAGE=<pkg>`
