@@ -106,7 +106,7 @@ rsync -a --exclude .git --exclude .idea --exclude .DS_Store --exclude /README.md
 
 Он уже включён в `nuxt.config.ts`. Подробная настройка — в [README.md](README.md), раздел «Подробная настройка SSG».
 
-Там же включён опрос файлов (`usePolling`): без него Docker на Mac и Windows не всегда замечает правки.
+Правки и новые файлы Nuxt замечает сам. Опрос файлов (`usePolling` в `nuxt.config.ts`) отключён строкой `CHOKIDAR_USEPOLLING=false` в `docker-compose.yml`: на Mac он не нужен. Если правки не видны (так бывает на Windows), удалите эту строку, и опрос заработает.
 
 ### Шаг 4. Настройка .env
 
@@ -147,7 +147,7 @@ make logs        # Логи всех сервисов
 Особенности dev-режима:
 - Код монтируется из хоста (изменения применяются мгновенно через HMR)
 - `node_modules` живёт в именованном volume
-- `CHOKIDAR_USEPOLLING=true` для стабильного HMR в Docker
+- `CHOKIDAR_USEPOLLING=false`: новые страницы и компоненты видны без перезапуска
 
 ### Production (локальная проверка)
 
@@ -303,8 +303,8 @@ make logs-prod
 - Убедитесь, что порт `NUXT_PORT` (3000) свободен
 
 ### HMR не работает
-- Убедитесь, что в `nuxt.config.ts` задан `vite.server.watch.usePolling = true`
-- Проверьте, что `CHOKIDAR_USEPOLLING=true` (задаётся в `docker-compose.yml`)
+- Новые файлы не видны: проверьте, что в `docker-compose.yml` стоит `CHOKIDAR_USEPOLLING=false`, и выполните `make up`
+- Не видны и правки (так бывает на Windows): удалите строку `CHOKIDAR_USEPOLLING` и выполните `make up`. Заработает опрос файлов, `vite.server.watch.usePolling = true` в `nuxt.config.ts`
 - Проверьте проброс порта `3000:3000`
 
 ### Production-сборка не отдаётся / 404 при перезагрузке
